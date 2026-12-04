@@ -58,6 +58,7 @@ jeito de trabalhar e regras da casa moram nos documentos `config/*` deste banco.
 | `relacionadas` | string[] | ids de tarefas ligadas de outro assunto (a ligação é gravada nos dois lados) |
 | `prazo` | `AAAA-MM-DD` \| null | data no fuso do quadro |
 | `proximo_passo` | string | a próxima ação concreta |
+| `agenda_bom_dia` | objeto opcional | evidência de agendamento conciliado pelo Bom Dia: `evento: {conector, conta, calendario, id}` da ocorrência, `inicio` ISO 8601 com fuso e `passo` gravado pela conciliação. A data da sessão não substitui `prazo`. Ausente em cards sem conciliação. |
 | `contexto` | string | pessoas, decisões, por que existe |
 | `resumo` | string | 1–2 frases do estado atual; o `/boa-noite` mantém |
 | `links` | `{rotulo, url}[]` | só `https://` |
