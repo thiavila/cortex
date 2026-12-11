@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 SOURCE_FIELDS = ('conector', 'conta', 'calendario')
+EVENT_FIELDS = (*SOURCE_FIELDS, 'id')
 OPEN_STATUSES = {'entrada', 'a_fazer', 'fazendo', 'esperando'}
 
 
@@ -51,13 +52,24 @@ def reconcile(payload, now, zone):
     if tracked:
         if card.get('proximo_passo') != tracked['passo'] or card['status'] != 'esperando':
             return {'estado': 'passo_alterado'}
-    elif not payload.get('passo_agendamento') or card.get('proximo_passo') != payload['passo_agendamento']:
+    booking_step = payload.get('passo_agendamento')
+    booking_pending = bool(booking_step and card.get('proximo_passo') == booking_step)
+    if not tracked and not booking_pending and not (explicit and card['status'] == 'esperando'):
         return {'estado': 'fora_do_fluxo'}
 
     sources = {identity(item, SOURCE_FIELDS) for item in payload['fontes_aprovadas']}
-    target = identity(bound, (*SOURCE_FIELDS, 'id')) if bound else None
-    if target and target[:3] not in sources:
-        return {'estado': 'fonte_indisponivel'}
+    target = identity(bound, EVENT_FIELDS) if bound else None
+    readings = payload['leituras']
+    event_only = bool(target and target[:3] not in sources)
+    if event_only:
+        grant = payload.get('autorizacao_evento')
+        direct = payload.get('leitura_por_id')
+        if not grant or grant.get('card_id') != doc['id'] or not direct:
+            return {'estado': 'fonte_indisponivel'}
+        if identity(grant['evento'], EVENT_FIELDS) != target or identity(direct, EVENT_FIELDS) != target:
+            return {'estado': 'fonte_indisponivel'}
+        sources = {target[:3]}
+        readings = [{**direct, 'completa': True, 'eventos': [direct]}]
     keys = card.get('chaves', [])
     linked_ids = {key.split(':', 1)[1] for key in keys if key.startswith(('agenda:', 'gcal:'))}
     if not target and not linked_ids:
@@ -66,7 +78,7 @@ def reconcile(payload, now, zone):
     start, stop = window(now, zone)
     matches = {}
     complete = set()
-    for batch in payload['leituras']:
+    for batch in readings:
         source = identity(batch, SOURCE_FIELDS)
         if source not in sources or (target and source != target[:3]):
             continue
@@ -113,9 +125,11 @@ def reconcile(payload, now, zone):
     if begins <= now:
         return result
 
-    event_ref = dict(zip((*SOURCE_FIELDS, 'id'), ref))
+    event_ref = dict(zip(EVENT_FIELDS, ref))
     local_start = begins.strftime('%Y-%m-%d %H:%M')
     result['linha_briefing'] = payload['texto']['marcado'].replace('{inicio}', local_start)
+    if event_only or (not tracked and not booking_pending):
+        return result
     if tracked and tracked['evento'] == event_ref and tracked['inicio'] == result['inicio']:
         return result
     step = payload['texto']['passo'].replace('{inicio}', local_start)

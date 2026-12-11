@@ -137,6 +137,37 @@ class BomDiaAgendaTest(unittest.TestCase):
                 self.assertEqual(plan, {'estado': expected})
         self.assertEqual(self.board('personal', op='get'), before)
 
+    def test_event_grant_is_for_one_card_and_exact_occurrence(self):
+        foreign_ref = {**self.work, 'id': self.event['id']}
+        direct = {**self.event, **foreign_ref}
+        grant = {'card_id': 'evaluation', 'evento': foreign_ref}
+        options = {'vinculo_confirmado': foreign_ref, 'autorizacao_evento': grant}
+        for overrides in (
+            {'autorizacao_evento': None, 'leitura_por_id': direct},
+            {'autorizacao_evento': {**grant, 'card_id': 'another-card'}, 'leitura_por_id': direct},
+            {'leitura_por_id': {**direct, 'id': 'another-event'}},
+            {'leituras': [{**self.work, 'completa': True, 'eventos': [self.event]}]},
+        ):
+            with self.subTest(overrides=overrides):
+                self.assertEqual(self.plan(**(options | overrides)), {'estado': 'fonte_indisponivel'})
+        before = self.board('personal', op='get')
+        result = self.plan(**options, leitura_por_id=direct)
+        self.assertEqual(result['estado'], 'marcado')
+        self.assertNotIn('operacao', result)
+        self.assertEqual(self.board('personal', op='get'), before)
+
+    def test_past_event_for_an_already_waiting_card_only_reports(self):
+        before = self.board('personal', op='get')
+        waiting = self.board('personal', op='update', if_version=before['version'],
+                             data={'status': 'esperando', 'proximo_passo': 'Aguardar avaliação'})
+        past = {**self.event, 'inicio': '2027-01-04T16:00:00Z'}
+        foreign_ref = {**self.work, 'id': self.event['id']}
+        result = self.plan(vinculo_confirmado=foreign_ref,
+                           autorizacao_evento={'card_id': 'evaluation', 'evento': foreign_ref},
+                           leitura_por_id={**past, **foreign_ref})
+        self.assertEqual(result, {'estado': 'horario_chegou', 'inicio': '2027-01-04T13:00:00-03:00'})
+        self.assertEqual(self.board('personal', op='get'), waiting)
+
     def test_verified_reschedule_preserves_history_and_manual_work(self):
         before = self.apply(self.plan())
         moved = {**self.event, 'inicio': '2027-01-12T16:00:00Z'}
