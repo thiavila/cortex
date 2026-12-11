@@ -24,7 +24,7 @@ existing artifact. Any other agent selects a local SQLite board shared through C
 |---|---|
 | `quadro-tarefas` | Escolher agentes e perfil, configurar ou abrir quadro, fontes, gestor e tema. |
 | `tarefas` | Salvar, anotar e acompanhar tarefas, ligando conversas aos cards. |
-| `bom-dia` | Combinar agenda, tarefas e reuniões do escopo num plano do dia. |
+| `bom-dia` | Combinar agenda, tarefas e reuniões do escopo num plano do dia. Concilia agendamentos confirmados em calendários aprovados na janela de sete dias antes e depois de hoje. |
 | `boa-noite` | Resumir o trabalho disponível, propor fechamentos e registrar o diário. |
 | `fechar` | Atualizar a tarefa e encerrar a conversa quando a plataforma permite. |
 | `tarefas-io` | Exportar/importar JSON, CSV, Markdown e integrações de gestor. |
